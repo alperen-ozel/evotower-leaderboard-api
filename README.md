@@ -219,7 +219,7 @@ docker run -p 8000:8000 leaderboard-api
 python -m pytest -v
 ```
 
-141 tests cover the service, the API, the assistant (RAG, tool calling, rate limit) and the database: normal flows, ranking and tie-breaks, input limits, wrong types, unknown players, SQL-injection text and index use. Each test runs against a fresh in-memory database.
+142 tests cover the service, the API, the assistant (RAG, tool calling, rate limit) and the database: normal flows, ranking and tie-breaks, input limits, wrong types, unknown players, SQL-injection text and index use. Each test runs against a fresh in-memory database.
 
 GitHub Actions runs on every push and pull request: first the test suite and the offline evaluation, then a job that builds the Docker image, starts the container and checks that the API answers (including a `/ask` question).
 
