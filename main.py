@@ -1,6 +1,11 @@
-from fastapi import FastAPI, HTTPException, Query
-from pydantic import BaseModel, StrictInt
+from dataclasses import asdict
+from typing import Annotated
 
+from fastapi import FastAPI, HTTPException, Query
+from pydantic import BaseModel, StrictInt, StringConstraints
+
+from factory import build_assistant
+from llm import LLMError
 from repository import ScoreRepository
 from service import LeaderboardService
 
@@ -8,11 +13,31 @@ app = FastAPI(title="Game Leaderboard API")
 
 repository = ScoreRepository()
 service = LeaderboardService(repository)
+# Cheap to build: the docs index and the model client only do work on the first question.
+assistant = build_assistant(service)
 
 
 class ScoreIn(BaseModel):
     player_name: str
     score: StrictInt  # rejects True/False and numeric strings
+
+
+class AskIn(BaseModel):
+    question: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]
+
+
+class SourceOut(BaseModel):
+    id: int
+    source: str
+    heading: str
+    text: str
+    score: float
+
+
+class AskOut(BaseModel):
+    answer: str
+    sources: list[SourceOut]
+    tools_used: list[str]
 
 
 @app.get("/")
@@ -39,3 +64,12 @@ def get_player(name: str):
         return service.get_player(name)
     except LookupError as error:
         raise HTTPException(status_code=404, detail=str(error))
+
+
+@app.post("/ask", response_model=AskOut)
+def ask(body: AskIn):
+    try:
+        return asdict(assistant.ask(body.question))
+    except LLMError:
+        # llm.py already logged the cause (status code only, never the prompt or the key).
+        raise HTTPException(status_code=503, detail="The language model is unavailable. Please try again later.")
