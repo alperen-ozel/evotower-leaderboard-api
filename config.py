@@ -18,6 +18,7 @@ class Settings:
     docs_dir: str = "docs"
     top_k: int = 3
     min_similarity: float | None = None  # None means "use the embedder's default"
+    ask_rate_limit_per_minute: int = 20  # per client IP; 0 disables the limit
 
     # Custom repr: the API key must never appear in logs or tracebacks.
     def __repr__(self) -> str:
@@ -43,4 +44,5 @@ class Settings:
             docs_dir=env.get("DOCS_DIR", cls.docs_dir),
             top_k=int(env.get("RAG_TOP_K", cls.top_k)),
             min_similarity=float(min_similarity) if min_similarity else None,
+            ask_rate_limit_per_minute=int(env.get("ASK_RATE_LIMIT_PER_MINUTE", cls.ask_rate_limit_per_minute)),
         )

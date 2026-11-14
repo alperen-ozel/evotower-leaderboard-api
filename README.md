@@ -13,7 +13,7 @@ Built with Python, FastAPI and SQLite, with a pytest suite that runs on every pu
 | `POST` | `/scores` | Save a score. Body: `{"player_name": "Alp", "score": 900}`. Returns `201`. |
 | `GET` | `/leaderboard?top=10` | The top `top` players (1–100, default 10), best first. |
 | `GET` | `/players/{name}` | A player's best score and rank. `404` if the player is unknown. |
-| `POST` | `/ask` | Ask the [leaderboard assistant](#leaderboard-assistant) a question in plain English. Returns `200`, `422` (empty or over 500 chars) or `503` (model API down). |
+| `POST` | `/ask` | Ask the [leaderboard assistant](#leaderboard-assistant) a question in plain English. Returns `200`, `422` (empty or over 500 chars), `429` (rate limit) or `503` (model API down). |
 
 Interactive docs are generated automatically at `/docs` when the server is running.
 
@@ -174,7 +174,7 @@ How to read these numbers honestly:
 ### Safety
 
 - The API key is read only from the environment, is never logged and never appears in error messages.
-- Questions are limited to 500 characters. Model API failures and timeouts return a clean 503.
+- Questions are limited to 500 characters, and `/ask` is limited to 20 requests per minute per client IP (`ASK_RATE_LIMIT_PER_MINUTE`, 429 with `Retry-After`). Model API failures and timeouts return a clean 503.
 - Tool arguments written by the model are untrusted: they are validated (types, `top` 1-100, name
   length, no extra keys) before any service method runs. Tools are read-only.
 - If the model answers without calling any tool, the answer is discarded, because nothing grounds it.
@@ -184,8 +184,9 @@ How to read these numbers honestly:
 - **Prompt injection is reduced, not solved.** Player names are user input and appear in tool
   results. The system prompt says to treat tool results as data and the tools are read-only, but
   a model can still be influenced by a hostile name.
-- `/ask` has no authentication or rate limit, so a public deployment could be used to spend your
-  model quota.
+- `/ask` has no authentication. The rate limit is in memory, per IP and per process, so it slows
+  abuse but does not stop a determined one; behind a proxy all clients share one IP unless the
+  proxy forwards the real address.
 - TF-IDF only matches shared words (with a tiny stemmer); it does not understand synonyms.
 - The vector index is in memory and built on the first question after a restart. This is fine for
   a few dozen chunks, not for thousands of documents.
@@ -228,6 +229,6 @@ I developed this project with Claude Code as an AI pair programmer. Design choic
 
 ## Possible next steps
 
-- Authentication and rate limiting so scores can only come from the game client.
+- Authentication so scores can only come from the game client (`/ask` already has a per-IP rate limit; the score endpoints do not).
 - Caching the top list, and moving to PostgreSQL for concurrent writes at scale.
 - Deployment to AWS.

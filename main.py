@@ -1,11 +1,13 @@
 from dataclasses import asdict
 from typing import Annotated
 
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Query, Request
 from pydantic import BaseModel, StrictInt, StringConstraints
 
+from config import Settings
 from factory import build_assistant
 from llm import LLMError
+from ratelimit import RateLimiter
 from repository import ScoreRepository
 from service import LeaderboardService
 
@@ -14,7 +16,11 @@ app = FastAPI(title="Game Leaderboard API")
 repository = ScoreRepository()
 service = LeaderboardService(repository)
 # Cheap to build: the docs index and the model client only do work on the first question.
-assistant = build_assistant(service)
+_settings = Settings.from_env()
+assistant = build_assistant(service, _settings)
+# /ask costs model quota, so it is limited per client IP. Behind a reverse proxy every
+# request shares the proxy's IP: configure the proxy to limit instead, or forward the real IP.
+ask_limiter = RateLimiter(_settings.ask_rate_limit_per_minute)
 
 
 class ScoreIn(BaseModel):
@@ -67,7 +73,14 @@ def get_player(name: str):
 
 
 @app.post("/ask", response_model=AskOut)
-def ask(body: AskIn):
+def ask(body: AskIn, request: Request):
+    retry_after = ask_limiter.check(request.client.host if request.client else "unknown")
+    if retry_after is not None:
+        raise HTTPException(
+            status_code=429,
+            detail="Too many questions. Please slow down.",
+            headers={"Retry-After": str(int(retry_after) + 1)},
+        )
     try:
         return asdict(assistant.ask(body.question))
     except LLMError:
