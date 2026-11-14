@@ -19,12 +19,17 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
+          cache-dependency-path: requirements*.txt
 
       - name: Install dependencies
-        run: pip install -r requirements.txt
+        run: pip install -r requirements-dev.txt
 
+      # No API key is set here, so the assistant runs offline: no network, no secrets.
       - name: Run tests
         run: python -m pytest -v
+
+      - name: Run offline evaluation
+        run: python eval/run_eval.py
 
   docker:
     runs-on: ubuntu-latest
@@ -33,15 +38,27 @@ jobs:
       - name: Check out the code
         uses: actions/checkout@v4
 
-      - name: Build the Docker image
+      - name: Build the image
         run: docker build -t leaderboard-api .
 
-      - name: Start the container and check it answers
+      - name: Start the container
+        run: docker run -d --name api -p 8000:8000 leaderboard-api
+
+      - name: Wait until the API answers
         run: |
-          docker run -d -p 8000:8000 --name api leaderboard-api
-          for i in $(seq 1 20); do
-            curl -sf http://localhost:8000/ && exit 0
+          for i in $(seq 1 30); do
+            curl -fsS http://localhost:8000/ && exit 0
             sleep 1
           done
-          docker logs api
           exit 1
+
+      # Proves the new modules and docs/ were copied into the image (offline mode).
+      - name: Ask a rules question
+        run: |
+          curl -fsS -X POST http://localhost:8000/ask \
+            -H "Content-Type: application/json" \
+            -d '{"question": "How are ties ranked?"}' | grep -q "ranking-and-ties.md"
+
+      - name: Show container logs on failure
+        if: failure()
+        run: docker logs api

@@ -118,3 +118,57 @@ def test_existing_endpoints_still_work(client):
     assert client.get("/").status_code == 200
     assert client.get("/leaderboard?top=1").json() == [{"rank": 1, "player_name": "Mia", "score": 1500}]
     assert client.get("/players/Alp").json()["rank"] == 2
+
+
+def test_full_online_path_against_a_fake_openai_compatible_server(monkeypatch, service):
+    """Chat + embeddings + tool calling over real HTTP-shaped JSON, with the network faked."""
+    import json
+
+    from embeddings import OpenAICompatibleEmbedder
+
+    sent = {"chat": [], "embeddings": 0}
+
+    def provider(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content)
+        if request.url.path.endswith("/embeddings"):
+            sent["embeddings"] += 1
+            # Fake embedding: one dimension per keyword. Good enough to rank the tie chunk first.
+            def vec(text):
+                return [float(text.lower().count(word)) for word in ("tie", "negative", "status")]
+            return httpx.Response(
+                200,
+                json={"data": [{"index": i, "embedding": vec(t)} for i, t in enumerate(body["input"])]},
+            )
+        sent["chat"].append(body)
+        if body["messages"][-1]["role"] == "user":  # step 1: the model asks for the docs tool
+            message = {
+                "role": "assistant",
+                "content": None,
+                "tool_calls": [
+                    {
+                        "id": "abc",
+                        "type": "function",
+                        "function": {"name": "search_rules", "arguments": '{"query": "how are ties ranked"}'},
+                    }
+                ],
+            }
+        else:  # step 2: the model answers from the tool result
+            message = {"role": "assistant", "content": "The earlier player ranks higher [1]."}
+        return httpx.Response(200, json={"choices": [{"message": message}]})
+
+    http = httpx.Client(transport=httpx.MockTransport(provider))
+    settings = Settings(base_url="https://llm.example/v1", api_key="k", model="m", embedding_model="e")
+    retriever = Retriever(OpenAICompatibleEmbedder(settings, http), load_chunks("docs"))
+    llm = OpenAICompatibleChat(settings, http)
+    monkeypatch.setattr(main, "assistant", Assistant(llm, service, retriever, min_similarity=0.3))
+
+    response = TestClient(main.app).post("/ask", json={"question": "How are ties ranked?"})
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["answer"] == "The earlier player ranks higher [1]."
+    assert body["tools_used"] == ["search_rules"]
+    assert body["sources"][0]["source"] == "ranking-and-ties.md"
+    assert sent["embeddings"] == 2  # one call for all chunks, one for the query
+    assert all(call["temperature"] == 0 and call["tools"] for call in sent["chat"])
+    assert sent["chat"][1]["messages"][-1]["tool_call_id"] == "abc"
