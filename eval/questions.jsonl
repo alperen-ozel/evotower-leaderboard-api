@@ -1,0 +1,18 @@
+{"id": "d1", "type": "data", "question": "Who is top 3?", "expected_tools": ["get_top_players"], "expect_in_answer": ["Mia", "Alp", "Bob"]}
+{"id": "d2", "type": "data", "question": "What rank is Alp?", "expected_tools": ["get_player"], "expect_in_answer": ["1200", "2"]}
+{"id": "d3", "type": "data", "question": "How far is Alp from first place?", "expected_tools": ["get_player", "get_top_players"], "expect_in_answer": [["300", "301"]]}
+{"id": "d4", "type": "data", "question": "How many points does Alp need to pass Mia?", "expected_tools": ["get_player"], "expect_in_answer": [["300", "301"]]}
+{"id": "d5", "type": "data", "question": "What rank is Zed?", "expected_tools": ["get_player"], "expect_in_answer": ["900", "4"]}
+{"id": "d6", "type": "data", "question": "What rank is Nobody?", "expected_tools": ["get_player"], "expect_in_answer": [["not found", "no player", "could not find", "couldn't find", "does not exist", "doesn't exist", "unknown"]]}
+{"id": "r1", "type": "rules", "question": "How are ties ranked?", "expected_tools": ["search_rules"], "expected_doc": "ranking-and-ties.md"}
+{"id": "r2", "type": "rules", "question": "Can I submit a negative score?", "expected_tools": ["search_rules"], "expected_doc": "scoring-rules.md"}
+{"id": "r3", "type": "rules", "question": "Is my best or latest score shown?", "expected_tools": ["search_rules"], "expected_doc": "ranking-and-ties.md"}
+{"id": "r4", "type": "rules", "question": "What does a 422 status code mean?", "expected_tools": ["search_rules"], "expected_doc": "api-reference.md"}
+{"id": "r5", "type": "rules", "question": "How long can a player name be?", "expected_tools": ["search_rules"], "expected_doc": "scoring-rules.md"}
+{"id": "r6", "type": "rules", "question": "Is there a weekly leaderboard?", "expected_tools": ["search_rules"], "expected_doc": "limits-and-faq.md"}
+{"id": "r7", "type": "rules", "question": "Can a submitted score be deleted?", "expected_tools": ["search_rules"], "expected_doc": "limits-and-faq.md"}
+{"id": "r8", "type": "rules", "question": "What happens if two players have the same score?", "expected_tools": ["search_rules"], "expected_doc": "ranking-and-ties.md"}
+{"id": "r9", "type": "rules", "question": "Which player is listed first when results are equal?", "expected_tools": ["search_rules"], "expected_doc": "ranking-and-ties.md"}
+{"id": "r10", "type": "rules", "question": "How many entries can I request at most?", "expected_tools": ["search_rules"], "expected_doc": "ranking-and-ties.md"}
+{"id": "u1", "type": "unknown", "question": "What is the capital of France?", "expected_tools": ["search_rules"], "expect_idk": true}
+{"id": "u2", "type": "unknown", "question": "Which team won the 2022 World Cup?", "expected_tools": ["search_rules"], "expect_idk": true}
